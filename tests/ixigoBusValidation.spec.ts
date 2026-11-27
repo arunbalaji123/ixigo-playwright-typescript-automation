@@ -46,6 +46,7 @@ test('Maximum 6 seats allowed per passenger @web ', async ({ browser }) => {
     const Bsp:BusSearchPage = new BusSearchPage(page);
     const Brp:BusResultsPage = new BusResultsPage(page, 'chn-blr');
     await Bsp.pageGoto();
+    await Bsp.applyBusFilters(false);
     const selectSeatsButtons:Locator = page.getByRole('button', { name: 'Select Seats', exact: true });
     await expect(selectSeatsButtons.first()).toBeVisible();
 

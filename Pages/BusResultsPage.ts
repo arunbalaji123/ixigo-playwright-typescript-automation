@@ -104,76 +104,92 @@ export class BusResultsPage {
 
     }
 
-    async selectSleeperSeats(passengerCount:number):Promise<string []> {
-        if (passengerCount < 1 || passengerCount > 6) {
-            throw new Error(
-                'Passenger count must be between 1 and 6'
-            );
-        }
-        const upperLayout:Locator = this.page.locator('#seat-layout-details').first();
-        await expect(upperLayout).toBeVisible({ timeout: 5000 });
-        const rows:Locator = upperLayout.locator('tbody tr');
-        const firstRow:Locator = rows.nth(0);
-        const secondRow:Locator = rows.nth(1);
-        const singleBerthRow:Locator = rows.nth(3);
-        const selectedPrices:string [] = [];
-        let remainingPassengers:number = passengerCount;
-        const firstRowCells:Locator = firstRow.locator('td');
-        for (let column = 0; column < await firstRowCells.count() && remainingPassengers >= 2; column++) {
-            const upperSeat:Locator = firstRow.locator('td').nth(column).locator('button.seat.sleeper.seat-button');
-            const lowerSeat:Locator = secondRow.locator('td').nth(column).locator('button.seat.sleeper.seat-button');
-            const upperAvailable:boolean = await upperSeat.count() > 0 && await upperSeat.isVisible() && await upperSeat.isEnabled();
-            const lowerAvailable:boolean = await lowerSeat.count() > 0 && await lowerSeat.isVisible() && await lowerSeat.isEnabled();
-
-            if (upperAvailable && lowerAvailable) {
-                selectedPrices.push((await upperSeat.innerText())?.trim());
-                await upperSeat.click();
-                selectedPrices.push((await lowerSeat.innerText())?.trim());
-                await lowerSeat.click();
-                remainingPassengers -= 2;
-            }
-        }
-
-        // If passenger count is odd, select one single berth.
-        // Select all remaining passengers from available single berths
-        // these are the new thungs we made a chnage...
-        if (remainingPassengers > 0) {
-            const singleSeats:Locator = singleBerthRow.locator('button.seat.sleeper.seat-button');
-            const seatList:Locator[] = await singleSeats.all();
-            for (const seat of seatList) {
-                if (remainingPassengers === 0) {
-                    break;
-                }
-
-                if (
-                    await seat.isVisible() &&
-                    await seat.isEnabled()
-                ) {
-                    const price:string|undefined= (await seat.textContent())?.trim();
-                   
-
-                    await seat.click();
-                    if(price){
-                    selectedPrices.push(price);
-                }
-                    remainingPassengers--;
-                }
-
-            }
-        }
-
-        if (remainingPassengers !== 0) {
-            throw new Error(
-                `Selected only ${selectedPrices.length} of ` + `${passengerCount} required seats`
-            );
-        }
-
-        expect(selectedPrices).toHaveLength(passengerCount);
-
-        console.log('Selected sleeper-seat prices:', selectedPrices);
-
-        return selectedPrices;
+  async selectSleeperSeats(passengerCount:number):Promise<string[]>{
+    if (passengerCount < 1 || passengerCount > 6) {
+        throw new Error('Passenger count must be between 1 and 6');
     }
+
+    const upperLayout:Locator = this.page.locator('#seat-layout-details:visible').first();
+    await expect(upperLayout).toBeVisible({timeout: 5000});
+    //  In the new ixigo layout, each normal <tr> represents
+    //  one vertical seat column.
+    const columns:Locator = upperLayout.locator('tbody > tr.v1-row:not(.v1-covered-row)');
+
+    const columnCount:number = await columns.count();
+
+    const selectedPrices:string[] = [];
+    let remainingPassengers:number = passengerCount;
+
+    //  Select adjacent seat pairs.
+    // td[0] and td[1] represent the two paired sleeper berths
+    //  inside the same vertical column.
+
+    for (let columnIndex = 0;columnIndex < columnCount &&remainingPassengers >= 2;columnIndex++) {
+        const column:Locator = columns.nth(columnIndex);
+        const cells:Locator = column.locator('td');
+
+        if (await cells.count() < 2) {
+            continue;
+        }
+
+        const firstSeat:Locator = cells.nth(0).locator('button.seat.sleeper.seat-button:visible:not(:disabled)');
+        const secondSeat:Locator = cells.nth(1).locator('button.seat.sleeper.seat-button:visible:not(:disabled)');
+        const firstAvailable:boolean =await firstSeat.count() > 0;
+        const secondAvailable: boolean =await secondSeat.count() > 0;
+
+        if (firstAvailable && secondAvailable) {
+            const firstPrice: string | undefined =(await firstSeat.textContent())?.trim();
+            const secondPrice: string | undefined =(await secondSeat.textContent())?.trim();
+            if (!firstPrice || !secondPrice) {
+                continue;
+            }
+            await firstSeat.click();
+            selectedPrices.push(firstPrice);
+            await secondSeat.click();
+            selectedPrices.push(secondPrice);
+            remainingPassengers -= 2;
+        }
+    }
+
+    
+    //  For an odd passenger count, select an available single berth.
+    //  td[2] represents the walkway and td[3] represents the single berth.
+
+    if (remainingPassengers > 0) {
+        for (let columnIndex = 0;columnIndex < columnCount && remainingPassengers > 0;columnIndex++) {
+            const column:Locator = columns.nth(columnIndex);
+            const cells:Locator = column.locator('td');
+
+            if (await cells.count() < 4) {
+                continue;
+            }
+            const singleSeat:Locator = cells.nth(3).locator('button.seat.sleeper.seat-button:visible:not(:disabled)');
+            const singleSeatAvailable:boolean =await singleSeat.count() > 0;
+
+            if (!singleSeatAvailable) {
+                continue;
+            }
+
+            const price:string | undefined =(await singleSeat.textContent())?.trim();
+
+            if (!price) {
+                continue;
+            }
+            await singleSeat.click();
+            selectedPrices.push(price);
+            remainingPassengers--;
+        }
+    }
+
+    if (remainingPassengers !== 0) {
+        throw new Error(`Selected only ${selectedPrices.length} of ` + `${passengerCount} required seats`
+        );
+    }
+
+    expect(selectedPrices).toHaveLength(passengerCount);
+
+    return selectedPrices;
+}
 
     async verifyProceedDisabled():Promise<void> {
         await expect(this.proceedButton).toBeDisabled();

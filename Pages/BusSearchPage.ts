@@ -9,6 +9,8 @@ export class BusSearchPage {
     searchButton:Locator
     acFilter:Locator
     sleeperFilter:Locator
+    clnchange:Locator
+    
     constructor(page:Page) {
         this.page = page;
         this.sourceInput = page.locator("input[placeholder='Leaving From']");
@@ -17,6 +19,7 @@ export class BusSearchPage {
         this.searchButton = page.locator('#search-button').first();
         this.acFilter = page.getByText('AC',{ exact: true });
         this.sleeperFilter = page.getByText('Sleeper',{ exact: true });
+        this.clnchange=page.locator("span.calender-month-change svg");
     }
 
     async openBusPage(baseURL:string):Promise<void> {
@@ -39,7 +42,11 @@ export class BusSearchPage {
     async selectJourneyDate(journeyDate:string):Promise<void> {
         const day = journeyDate.split('-')[2];
         await this.dateInput.click();
-        await this.page.getByRole('button', {name: day,exact: true}).click();
+        await expect(this.clnchange).toBeVisible();
+        await this.clnchange.click(); 
+        const date = this.page.getByRole('button', { name: day, exact: true });
+        await expect(date).toBeEnabled();
+        await date.click();
     }
 
     async clickSearch():Promise<void> {
@@ -68,7 +75,7 @@ export class BusSearchPage {
     }
 
      async pageGoto():Promise<void>{
-        await this.page.goto('https://www.ixigo.com/buses/bus_search/Chennai/6/Bengaluru/7/10-11-2026/');
+        await this.page.goto('https://www.ixigo.com/buses/bus_search/Chennai/6/Bengaluru/7/10-12-2026/');
      }
      
     async verifyMissingOriginError():Promise<void> {

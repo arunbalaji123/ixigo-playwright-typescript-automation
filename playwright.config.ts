@@ -8,7 +8,6 @@ dotenv.config();
 
 export default defineConfig({
     testDir: path.resolve(__dirname, 'tests'),
-
     timeout: 90 * 1000,
 
     expect: {
@@ -27,6 +26,7 @@ export default defineConfig({
         headless: false,
         screenshot: 'on',
         trace: 'retain-on-failure',
+        video:'retain-on-failure',
         ignoreHTTPSErrors: true
     }
 });
