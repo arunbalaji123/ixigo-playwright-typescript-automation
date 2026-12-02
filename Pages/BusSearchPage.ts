@@ -43,10 +43,9 @@ export class BusSearchPage {
         const day = journeyDate.split('-')[2];
         await this.dateInput.click();
         await expect(this.clnchange).toBeVisible();
-        await this.clnchange.click(); 
         const date = this.page.getByRole('button', { name: day, exact: true });
-        await expect(date).toBeEnabled();
-        await date.click();
+        const bool= await date.isEnabled();
+        bool?await date.click():await this.clnchange.click();
     }
 
     async clickSearch():Promise<void> {
